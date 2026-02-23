@@ -4,7 +4,7 @@ import { useTimer } from '@/hooks/useTimer';
 import { TimerDisplay } from '@/components/Timer/TimerDisplay';
 import { TimerControls } from '@/components/Timer/TimerControls';
 import { TimerSettings } from '@/components/Timer/TimerSettings';
-import { MusicPanel } from '@/components/Music/MusicPanel';
+import { YouTubeEmbed } from '@/components/Music/YouTubeEmbed';
 
 export default function Home() {
   const timer = useTimer();
@@ -34,7 +34,10 @@ export default function Home() {
 
       {/* Music section */}
       <div className="w-full max-w-lg mt-8">
-        <MusicPanel />
+        <h2 className="text-xs font-bold tracking-[0.2em] uppercase text-zinc-500 mb-3">
+          Music
+        </h2>
+        <YouTubeEmbed />
       </div>
     </main>
   );

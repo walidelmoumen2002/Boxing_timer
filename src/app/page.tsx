@@ -24,6 +24,7 @@ export default function Home() {
           onStart={timer.start}
           onPause={timer.pause}
           onReset={timer.reset}
+          onSkip={timer.skip}
         />
         <TimerSettings
           config={timer.config}

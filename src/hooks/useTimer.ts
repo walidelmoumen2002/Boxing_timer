@@ -25,7 +25,7 @@ export function useTimer(initialConfig?: Partial<TimerConfig>) {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const configRef = useRef(config);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
-  const { play: playBell } = useAudio('/sounds/bell.wav');
+  const { play: playBell } = useAudio('/sounds/opening_bell.mp3');
 
   // Keep configRef in sync
   useEffect(() => {
@@ -129,9 +129,26 @@ export function useTimer(initialConfig?: Partial<TimerConfig>) {
     });
   }, [clearTimer]);
 
+  const skip = useCallback(() => {
+    playBell();
+    setState((prev) => {
+      if (prev.phase === 'fight') {
+        if (prev.currentRound >= configRef.current.rounds) {
+          clearTimer();
+          return { ...prev, timeRemaining: 0, phase: 'finished' as TimerPhase, isRunning: false };
+        }
+        return { ...prev, phase: 'rest' as TimerPhase, timeRemaining: configRef.current.restDuration };
+      }
+      if (prev.phase === 'rest') {
+        return { ...prev, phase: 'fight' as TimerPhase, currentRound: prev.currentRound + 1, timeRemaining: configRef.current.roundDuration };
+      }
+      return prev;
+    });
+  }, [playBell, clearTimer]);
+
   useEffect(() => {
     return () => clearTimer();
   }, [clearTimer]);
 
-  return { state, config, start, pause, reset, updateConfig };
+  return { state, config, start, pause, reset, skip, updateConfig };
 }

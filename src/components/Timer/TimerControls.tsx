@@ -6,10 +6,12 @@ interface TimerControlsProps {
   onStart: () => void;
   onPause: () => void;
   onReset: () => void;
+  onSkip: () => void;
 }
 
-export function TimerControls({ state, onStart, onPause, onReset }: TimerControlsProps) {
+export function TimerControls({ state, onStart, onPause, onReset, onSkip }: TimerControlsProps) {
   const isFinished = state.phase === 'finished';
+  const canSkip = state.phase === 'fight' || state.phase === 'rest';
 
   return (
     <div className="flex items-center gap-4 mt-6">
@@ -50,8 +52,18 @@ export function TimerControls({ state, onStart, onPause, onReset }: TimerControl
         </button>
       )}
 
-      {/* Placeholder for symmetry */}
-      <div className="h-14 w-14" />
+      {/* Skip button */}
+      <button
+        onClick={onSkip}
+        disabled={!canSkip}
+        className="flex items-center justify-center h-14 w-14 rounded-full bg-surface hover:bg-surface-hover active:bg-zinc-700 transition-colors text-zinc-400 hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed"
+        aria-label="Skip"
+      >
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="5,4 15,12 5,20" />
+          <rect x="17" y="4" width="2" height="16" />
+        </svg>
+      </button>
     </div>
   );
 }

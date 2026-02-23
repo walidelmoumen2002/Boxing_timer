@@ -172,13 +172,15 @@ export function useSpotify() {
       const res = await fetch('https://api.spotify.com/v1/me/playlists?limit=50', {
         headers: { 'Authorization': `Bearer ${token}` },
       });
+      if (!res.ok) return;
       const data = await res.json();
       if (data.items) {
-        setPlaylists(data.items.map((p: { id: string; name: string; images: { url: string }[]; tracks: { total: number }; uri: string }) => ({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        setPlaylists(data.items.map((p: any) => ({
           id: p.id,
           name: p.name,
-          imageUrl: p.images?.[0]?.url || '',
-          trackCount: p.tracks?.total || 0,
+          imageUrl: p.images?.[0]?.url ?? '',
+          trackCount: p.tracks?.total ?? 0,
           uri: p.uri,
         })));
       }

@@ -207,7 +207,9 @@ export function SpotifyPlayer() {
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-foreground truncate">{playlist.name}</p>
-                      <p className="text-[10px] text-zinc-500">{playlist.trackCount} songs</p>
+                      {playlist.trackCount > 0 && (
+                        <p className="text-[10px] text-zinc-500">{playlist.trackCount} songs</p>
+                      )}
                     </div>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-zinc-600 shrink-0">
                       <polyline points="9 18 15 12 9 6" />

@@ -11,6 +11,7 @@ declare global {
 interface PlaylistItem {
   videoId: string;
   title: string;
+  thumbnail: string;
   index: number;
 }
 
@@ -100,12 +101,14 @@ export function YouTubeEmbed() {
             return {
               videoId,
               title: data.title || `Track ${i + batchIdx + 1}`,
+              thumbnail: `https://i.ytimg.com/vi/${videoId}/default.jpg`,
               index: i + batchIdx,
             };
           } catch {
             return {
               videoId,
               title: `Track ${i + batchIdx + 1}`,
+              thumbnail: `https://i.ytimg.com/vi/${videoId}/default.jpg`,
               index: i + batchIdx,
             };
           }
@@ -329,7 +332,7 @@ export function YouTubeEmbed() {
                     <button
                       key={item.videoId + item.index}
                       onClick={() => playAtIndex(item.index)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 hover:bg-surface-hover transition-colors text-left ${
+                      className={`w-full flex items-center gap-2 px-3 py-2 hover:bg-surface-hover transition-colors text-left ${
                         isCurrent ? 'bg-red-600/10' : ''
                       }`}
                     >
@@ -344,6 +347,11 @@ export function YouTubeEmbed() {
                           item.index + 1
                         )}
                       </span>
+                      <img
+                        src={item.thumbnail}
+                        alt=""
+                        className="h-8 w-11 rounded object-cover shrink-0"
+                      />
                       <p className={`text-xs truncate flex-1 ${isCurrent ? 'text-red-500 font-medium' : 'text-foreground'}`}>
                         {item.title}
                       </p>

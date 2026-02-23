@@ -68,7 +68,7 @@ export function YouTubeEmbed() {
       </form>
 
       {embedSrc ? (
-        <div className="relative">
+        <div className="space-y-2">
           <iframe
             src={embedSrc}
             className="w-full aspect-video rounded-lg"
@@ -77,10 +77,14 @@ export function YouTubeEmbed() {
           />
           <button
             onClick={handleClear}
-            className="absolute top-2 right-2 h-6 w-6 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center text-white text-xs transition-colors"
+            className="flex items-center gap-1 text-xs text-zinc-600 hover:text-zinc-400 transition-colors mx-auto"
             aria-label="Clear"
           >
-            &times;
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+            Remove video
           </button>
         </div>
       ) : (

@@ -1,6 +1,12 @@
 'use client';
 import { useSpotify } from '@/hooks/useSpotify';
 
+function formatDuration(ms: number): string {
+  const minutes = Math.floor(ms / 60000);
+  const seconds = Math.floor((ms % 60000) / 1000);
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
 export function SpotifyPlayer() {
   const spotify = useSpotify();
 
@@ -36,71 +42,182 @@ export function SpotifyPlayer() {
 
   return (
     <div className="space-y-3">
-      {/* Current track */}
-      {spotify.currentTrack ? (
-        <div className="flex items-center gap-3 p-3 bg-surface rounded-lg">
+      {/* Now playing bar */}
+      {spotify.currentTrack && (
+        <div className="flex items-center gap-3 p-2 bg-surface rounded-lg">
           {spotify.currentTrack.albumArt && (
             <img
               src={spotify.currentTrack.albumArt}
               alt="Album art"
-              className="h-12 w-12 rounded"
+              className="h-10 w-10 rounded"
             />
           )}
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-foreground truncate">
+            <p className="text-xs font-medium text-foreground truncate">
               {spotify.currentTrack.name}
             </p>
-            <p className="text-xs text-zinc-400 truncate">
+            <p className="text-[10px] text-zinc-400 truncate">
               {spotify.currentTrack.artist}
             </p>
           </div>
-        </div>
-      ) : (
-        <div className="flex items-center justify-center h-12 text-zinc-500 text-sm">
-          Play something on your Spotify account
+          <div className="flex items-center gap-1">
+            <button
+              onClick={spotify.skipPrev}
+              className="h-8 w-8 rounded-full hover:bg-surface-hover transition-colors flex items-center justify-center text-zinc-400 hover:text-foreground"
+              aria-label="Previous"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="19,20 9,12 19,4" />
+                <rect x="5" y="4" width="2" height="16" />
+              </svg>
+            </button>
+            <button
+              onClick={spotify.togglePlay}
+              className="h-8 w-8 rounded-full bg-spotify hover:bg-spotify/80 transition-colors flex items-center justify-center text-white"
+              aria-label={spotify.isPaused ? 'Play' : 'Pause'}
+            >
+              {spotify.isPaused ? (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="6,3 20,12 6,21" />
+                </svg>
+              ) : (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="6" y="4" width="4" height="16" rx="1" />
+                  <rect x="14" y="4" width="4" height="16" rx="1" />
+                </svg>
+              )}
+            </button>
+            <button
+              onClick={spotify.skipNext}
+              className="h-8 w-8 rounded-full hover:bg-surface-hover transition-colors flex items-center justify-center text-zinc-400 hover:text-foreground"
+              aria-label="Next"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5,4 15,12 5,20" />
+                <rect x="17" y="4" width="2" height="16" />
+              </svg>
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Playback controls */}
-      <div className="flex items-center justify-center gap-4">
-        <button
-          onClick={spotify.skipPrev}
-          className="h-10 w-10 rounded-full bg-surface hover:bg-surface-hover transition-colors flex items-center justify-center text-foreground"
-          aria-label="Previous track"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <polygon points="19,20 9,12 19,4" />
-            <rect x="5" y="4" width="2" height="16" />
-          </svg>
-        </button>
+      {/* Playlist / Track browser */}
+      <div className="bg-surface rounded-lg overflow-hidden">
+        {spotify.selectedPlaylist ? (
+          <>
+            {/* Track list header */}
+            <div className="flex items-center gap-2 p-3 border-b border-zinc-800">
+              <button
+                onClick={spotify.goBackToPlaylists}
+                className="h-7 w-7 rounded-full hover:bg-surface-hover transition-colors flex items-center justify-center text-zinc-400 hover:text-foreground"
+                aria-label="Back to playlists"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              {spotify.selectedPlaylist.imageUrl && (
+                <img src={spotify.selectedPlaylist.imageUrl} alt="" className="h-7 w-7 rounded" />
+              )}
+              <span className="text-sm font-medium text-foreground truncate flex-1">
+                {spotify.selectedPlaylist.name}
+              </span>
+              <span className="text-[10px] text-zinc-500">
+                {spotify.tracks.length} songs
+              </span>
+            </div>
 
-        <button
-          onClick={spotify.togglePlay}
-          className="h-12 w-12 rounded-full bg-spotify hover:bg-spotify/80 transition-colors flex items-center justify-center text-white"
-          aria-label={spotify.isPaused ? 'Play' : 'Pause'}
-        >
-          {spotify.isPaused ? (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <polygon points="6,3 20,12 6,21" />
-            </svg>
-          ) : (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="6" y="4" width="4" height="16" rx="1" />
-              <rect x="14" y="4" width="4" height="16" rx="1" />
-            </svg>
-          )}
-        </button>
+            {/* Track list */}
+            {spotify.loadingTracks ? (
+              <div className="flex items-center justify-center h-20 text-zinc-500 text-sm">
+                <div className="h-4 w-4 border-2 border-spotify border-t-transparent rounded-full animate-spin mr-2" />
+                Loading tracks...
+              </div>
+            ) : (
+              <div className="max-h-64 overflow-y-auto">
+                {spotify.tracks.map((track) => {
+                  const isPlaying = spotify.currentTrack?.name === track.name && !spotify.isPaused;
+                  return (
+                    <button
+                      key={track.id}
+                      onClick={() => spotify.playTrack(track.uri, spotify.selectedPlaylist!.uri)}
+                      className={`w-full flex items-center gap-2 px-3 py-2 hover:bg-surface-hover transition-colors text-left ${
+                        isPlaying ? 'bg-spotify/10' : ''
+                      }`}
+                    >
+                      {track.albumArt ? (
+                        <img src={track.albumArt} alt="" className="h-8 w-8 rounded shrink-0" />
+                      ) : (
+                        <div className="h-8 w-8 rounded bg-zinc-800 shrink-0" />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className={`text-xs truncate ${isPlaying ? 'text-spotify font-medium' : 'text-foreground'}`}>
+                          {track.name}
+                        </p>
+                        <p className="text-[10px] text-zinc-500 truncate">
+                          {track.artist}
+                        </p>
+                      </div>
+                      <span className="text-[10px] text-zinc-600 shrink-0">
+                        {formatDuration(track.durationMs)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {/* Playlist list header */}
+            <div className="px-3 py-2 border-b border-zinc-800">
+              <span className="text-xs font-medium text-zinc-400 uppercase tracking-wider">
+                Your Playlists
+              </span>
+            </div>
 
-        <button
-          onClick={spotify.skipNext}
-          className="h-10 w-10 rounded-full bg-surface hover:bg-surface-hover transition-colors flex items-center justify-center text-foreground"
-          aria-label="Next track"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <polygon points="5,4 15,12 5,20" />
-            <rect x="17" y="4" width="2" height="16" />
-          </svg>
-        </button>
+            {/* Playlist list */}
+            {spotify.loadingPlaylists ? (
+              <div className="flex items-center justify-center h-20 text-zinc-500 text-sm">
+                <div className="h-4 w-4 border-2 border-spotify border-t-transparent rounded-full animate-spin mr-2" />
+                Loading playlists...
+              </div>
+            ) : spotify.playlists.length === 0 ? (
+              <div className="flex items-center justify-center h-20 text-zinc-500 text-sm">
+                No playlists found
+              </div>
+            ) : (
+              <div className="max-h-64 overflow-y-auto">
+                {spotify.playlists.map((playlist) => (
+                  <button
+                    key={playlist.id}
+                    onClick={() => spotify.fetchPlaylistTracks(playlist)}
+                    className="w-full flex items-center gap-3 px-3 py-2 hover:bg-surface-hover transition-colors text-left"
+                  >
+                    {playlist.imageUrl ? (
+                      <img src={playlist.imageUrl} alt="" className="h-10 w-10 rounded shrink-0" />
+                    ) : (
+                      <div className="h-10 w-10 rounded bg-zinc-800 flex items-center justify-center shrink-0">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-zinc-600">
+                          <path d="M9 18V5l12-2v13" />
+                          <circle cx="6" cy="18" r="3" />
+                          <circle cx="18" cy="16" r="3" />
+                        </svg>
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-foreground truncate">{playlist.name}</p>
+                      <p className="text-[10px] text-zinc-500">{playlist.trackCount} songs</p>
+                    </div>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-zinc-600 shrink-0">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* Disconnect */}

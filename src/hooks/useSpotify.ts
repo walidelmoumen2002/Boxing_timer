@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { SpotifyTokens } from '@/types';
+import { SpotifyTokens, SpotifyPlaylist, SpotifyTrackItem } from '@/types';
 import { buildAuthUrl, exchangeCodeForToken, refreshAccessToken } from '@/lib/spotify';
 
 export function useSpotify() {
@@ -8,8 +8,20 @@ export function useSpotify() {
   const [isReady, setIsReady] = useState(false);
   const [currentTrack, setCurrentTrack] = useState<{ name: string; artist: string; albumArt: string } | null>(null);
   const [isPaused, setIsPaused] = useState(true);
+  const [playlists, setPlaylists] = useState<SpotifyPlaylist[]>([]);
+  const [selectedPlaylist, setSelectedPlaylist] = useState<SpotifyPlaylist | null>(null);
+  const [tracks, setTracks] = useState<SpotifyTrackItem[]>([]);
+  const [loadingPlaylists, setLoadingPlaylists] = useState(false);
+  const [loadingTracks, setLoadingTracks] = useState(false);
   const playerRef = useRef<Spotify.Player | null>(null);
   const scriptRef = useRef<HTMLScriptElement | null>(null);
+  const deviceIdRef = useRef<string | null>(null);
+  const tokensRef = useRef<SpotifyTokens | null>(null);
+
+  // Keep tokensRef in sync
+  useEffect(() => {
+    tokensRef.current = tokens;
+  }, [tokens]);
 
   // Load tokens from localStorage on mount
   useEffect(() => {
@@ -66,32 +78,32 @@ export function useSpotify() {
       const player = new window.Spotify.Player({
         name: 'Boxing Timer',
         getOAuthToken: (cb: (token: string) => void) => {
-          // Check if token needs refresh
-          if (tokens.expiresAt < Date.now() + 60000 && tokens.refreshToken) {
-            refreshAccessToken(tokens.refreshToken).then((data) => {
+          const t = tokensRef.current;
+          if (t && t.expiresAt < Date.now() + 60000 && t.refreshToken) {
+            refreshAccessToken(t.refreshToken).then((data) => {
               if (data.access_token) {
                 const newTokens: SpotifyTokens = {
                   accessToken: data.access_token,
-                  refreshToken: data.refresh_token || tokens.refreshToken,
+                  refreshToken: data.refresh_token || t.refreshToken,
                   expiresAt: Date.now() + data.expires_in * 1000,
                 };
                 setTokens(newTokens);
                 localStorage.setItem('spotify_tokens', JSON.stringify(newTokens));
                 cb(data.access_token);
               } else {
-                cb(tokens.accessToken);
+                cb(t.accessToken);
               }
             });
           } else {
-            cb(tokens.accessToken);
+            cb(t?.accessToken || '');
           }
         },
         volume: 0.5,
       });
 
       player.addListener('ready', ({ device_id }: { device_id: string }) => {
+        deviceIdRef.current = device_id;
         setIsReady(true);
-        // Transfer playback to this device
         fetch('https://api.spotify.com/v1/me/player', {
           method: 'PUT',
           headers: {
@@ -128,6 +140,13 @@ export function useSpotify() {
     };
   }, [tokens]);
 
+  // Fetch playlists when connected and ready
+  useEffect(() => {
+    if (tokens && isReady) {
+      fetchPlaylists();
+    }
+  }, [tokens, isReady]);
+
   async function handleRefresh(refreshToken: string) {
     const data = await refreshAccessToken(refreshToken);
     if (data.access_token) {
@@ -140,6 +159,92 @@ export function useSpotify() {
       localStorage.setItem('spotify_tokens', JSON.stringify(newTokens));
     }
   }
+
+  const getAccessToken = useCallback(() => {
+    return tokensRef.current?.accessToken || '';
+  }, []);
+
+  const fetchPlaylists = useCallback(async () => {
+    const token = getAccessToken();
+    if (!token) return;
+    setLoadingPlaylists(true);
+    try {
+      const res = await fetch('https://api.spotify.com/v1/me/playlists?limit=50', {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.items) {
+        setPlaylists(data.items.map((p: { id: string; name: string; images: { url: string }[]; tracks: { total: number }; uri: string }) => ({
+          id: p.id,
+          name: p.name,
+          imageUrl: p.images?.[0]?.url || '',
+          trackCount: p.tracks?.total || 0,
+          uri: p.uri,
+        })));
+      }
+    } catch {
+      // Failed to fetch playlists
+    }
+    setLoadingPlaylists(false);
+  }, [getAccessToken]);
+
+  const fetchPlaylistTracks = useCallback(async (playlist: SpotifyPlaylist) => {
+    const token = getAccessToken();
+    if (!token) return;
+    setSelectedPlaylist(playlist);
+    setLoadingTracks(true);
+    setTracks([]);
+    try {
+      const res = await fetch(`https://api.spotify.com/v1/playlists/${playlist.id}/tracks?limit=100`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.items) {
+        const trackItems: SpotifyTrackItem[] = data.items
+          .filter((item: { track: { id: string } | null }) => item.track?.id)
+          .map((item: { track: { id: string; name: string; artists: { name: string }[]; album: { images: { url: string }[] }; uri: string; duration_ms: number } }) => ({
+            id: item.track.id,
+            name: item.track.name,
+            artist: item.track.artists.map((a: { name: string }) => a.name).join(', '),
+            albumArt: item.track.album.images?.[item.track.album.images.length - 1]?.url || '',
+            uri: item.track.uri,
+            durationMs: item.track.duration_ms,
+          }));
+        setTracks(trackItems);
+      }
+    } catch {
+      // Failed to fetch tracks
+    }
+    setLoadingTracks(false);
+  }, [getAccessToken]);
+
+  const playTrack = useCallback(async (trackUri: string, contextUri?: string) => {
+    const token = getAccessToken();
+    const deviceId = deviceIdRef.current;
+    if (!token || !deviceId) return;
+
+    const body: { context_uri?: string; uris?: string[]; offset?: { uri: string } } = {};
+    if (contextUri) {
+      body.context_uri = contextUri;
+      body.offset = { uri: trackUri };
+    } else {
+      body.uris = [trackUri];
+    }
+
+    await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  }, [getAccessToken]);
+
+  const goBackToPlaylists = useCallback(() => {
+    setSelectedPlaylist(null);
+    setTracks([]);
+  }, []);
 
   const connect = useCallback(async () => {
     const url = await buildAuthUrl();
@@ -161,9 +266,13 @@ export function useSpotify() {
   const disconnect = useCallback(() => {
     playerRef.current?.disconnect();
     playerRef.current = null;
+    deviceIdRef.current = null;
     setTokens(null);
     setIsReady(false);
     setCurrentTrack(null);
+    setPlaylists([]);
+    setSelectedPlaylist(null);
+    setTracks([]);
     localStorage.removeItem('spotify_tokens');
   }, []);
 
@@ -172,10 +281,18 @@ export function useSpotify() {
     isReady,
     currentTrack,
     isPaused,
+    playlists,
+    selectedPlaylist,
+    tracks,
+    loadingPlaylists,
+    loadingTracks,
     connect,
     disconnect,
     togglePlay,
     skipNext,
     skipPrev,
+    fetchPlaylistTracks,
+    playTrack,
+    goBackToPlaylists,
   };
 }
